@@ -24,25 +24,16 @@ const guardarLocal = () => { try { localStorage.setItem(STORE_KEY, JSON.stringif
 let gestos = local.gestos || GESTOS_BASE.map((g) => ({ ...g }));
 let online = false;
 
-function setServidor(texto, estado) {
-  $('serverState').textContent = texto;
-  $('serverDot').className = 'dot ' + estado;
-}
-
 async function conectar() {
-  setServidor('Conectando con el servidor… la primera vez puede tardar hasta un minuto.', 'wait');
   try {
-    const salud = await api.salud();
+    await api.salud();
     gestos = await api.gestos();
     online = true;
     local.gestos = gestos;
     guardarLocal();
     renderDb();
-    setServidor(`Conectado al servidor (${salud.baseDatos === 'postgres' ? 'base de datos PostgreSQL' : 'archivo local'}).` +
-      (salud.pideClave && !api.tieneClave() ? ' Para editar frases o enseñar señas escriba la clave en “Servidor”.' : ''), 'ok');
   } catch (e) {
-    online = false;
-    setServidor('Sin conexión con el servidor: se usan los gestos guardados en este navegador. ' + e.message, 'off');
+    online = false; // sin conexión: se usan los gestos guardados en este navegador
   }
 }
 
@@ -55,7 +46,7 @@ async function guardarCambio(accionServidor, accionLocal) {
       guardarLocal();
       return true;
     } catch (e) {
-      setStatus(e.status === 401 ? 'Clave incorrecta: escríbala en el panel “Servidor”.' : 'No se pudo guardar en el servidor: ' + e.message);
+      setStatus(e.status === 401 ? 'Clave incorrecta: escríbala en el panel “Administrador”.' : 'No se pudo guardar el cambio: ' + e.message);
       return false;
     }
   }
@@ -501,6 +492,8 @@ $('teachForm').addEventListener('submit', async (ev) => {
 function renderDb() {
   const ul = $('db');
   ul.textContent = '';
+  const strip = $('guideStrip');
+  strip.textContent = '';
   for (const g of gestos) {
     const li = document.createElement('li');
     li.dataset.id = g.id;
@@ -534,6 +527,17 @@ function renderDb() {
     }
     li.append(icon, info, tools);
     ul.appendChild(li);
+
+    // Tira pequeña de iconos arriba de la página
+    const mini = document.createElement('li');
+    const miniIcon = document.createElement('div');
+    miniIcon.className = icon.className;
+    miniIcon.innerHTML = handIcon(pats, g.nombre);
+    const miniText = document.createElement('span');
+    miniText.textContent = g.frase;
+    mini.title = g.frase;
+    mini.append(miniIcon, miniText);
+    strip.appendChild(mini);
   }
   shownKey = undefined;
 }
@@ -580,17 +584,17 @@ $('db').addEventListener('click', async (ev) => {
 });
 
 /* ---------------- Panel del servidor ---------------- */
-$('apiUrl').value = api.direccion();
 $('serverForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  api.configurar($('apiUrl').value, $('apiKey').value);
+  api.configurar(api.direccion(), $('apiKey').value);
   $('apiKey').value = '';
+  setStatus('Clave guardada.');
   conectar();
 });
 $('resetBtn').addEventListener('click', async () => {
-  if (!online) { setStatus('Para restablecer las frases se necesita conexión con el servidor.'); return; }
+  if (!online) { setStatus('Para restablecer las frases se necesita conexión.'); return; }
   try { gestos = await api.restablecer(); local.gestos = gestos; guardarLocal(); renderDb(); setStatus('Frases originales restablecidas.'); }
-  catch (e) { setStatus(e.status === 401 ? 'Clave incorrecta: escríbala en el panel “Servidor”.' : e.message); }
+  catch (e) { setStatus(e.status === 401 ? 'Clave incorrecta: escríbala en el panel “Administrador”.' : e.message); }
 });
 
 /* ---------------- Inicio ---------------- */

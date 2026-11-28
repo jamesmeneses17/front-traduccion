@@ -1,9 +1,6 @@
 // Configuración general del traductor (frontend).
 
 // Dirección del backend (API). En su computador: http://localhost:3000
-// Al publicar, cámbiela por la dirección de su servicio en Render,
-// por ejemplo: https://traductor-lsc-api.onrender.com
-// También se puede cambiar desde la página, en el panel "Servidor".
 export const API_URL = 'https://apitraductor.disemsas.com';
 
 // Si cambia la versión de MediaPipe, cambie solo MEDIAPIPE_VERSION.
