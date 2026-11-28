@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Traductor de señas en vivo</title>
+  <meta name="description" content="Prototipo de traductor de señas en tiempo real con la cámara. Proyecto de tesis, Ingeniería de Sistemas, UniPutumayo.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Traductor de señas en vivo</h1>
+      <p>Prototipo del proyecto de tesis · Ingeniería de Sistemas · UniPutumayo</p>
+    </header>
+
+    <div class="layout">
+      <section class="camera-col">
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted autoplay></video>
+          <canvas id="overlay"></canvas>
+          <div class="live" id="live"><i></i><span id="liveText">Cámara apagada</span></div>
+          <div class="fps" id="fps" hidden></div>
+          <div class="start" id="start">
+            <p>Apunte la cámara a la persona. Debe verse una mano completa, con buena luz.</p>
+            <button type="button" id="startBtn" disabled>Activar cámara</button>
+            <p id="loadMsg">Cargando el detector de manos…</p>
+          </div>
+          <div class="now" id="now" hidden>
+            <div class="now-icon" id="nowIcon" aria-hidden="true"></div>
+            <div class="now-text">
+              <small id="handsSeen">Seña que veo ahora</small>
+              <div class="word" id="word">—</div>
+              <div class="meter"><b id="meter"></b></div>
+            </div>
+          </div>
+          <div class="count" id="count" hidden></div>
+        </div>
+
+        <div class="bar">
+          <button type="button" class="ghost" id="flipBtn" disabled>Cambiar cámara</button>
+          <button type="button" class="ghost" id="voiceBtn" aria-pressed="true">Voz: sí</button>
+          <button type="button" class="ghost" id="stopBtn" disabled>Pausar</button>
+        </div>
+        <label class="quality">Calidad del análisis
+          <select id="quality">
+            <option value="normal">Normal</option>
+            <option value="ligero">Ligero (celulares lentos)</option>
+          </select>
+        </label>
+        <div class="voice-row" id="voiceRow" hidden>
+          <label for="voiceSel">Voz</label>
+          <select id="voiceSel"></select>
+          <button type="button" class="ghost" id="voiceTest">Probar</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </section>
+
+      <section class="side-col">
+        <h2>Traducción</h2>
+        <div class="caption" id="caption" aria-live="polite"></div>
+        <p class="tip"><strong>Prueba rápida en el hospital:</strong> mano abierta, luego forma de L, luego forma de Y y al final pulgar arriba. Sostenga cada gesto medio segundo. Mire los dibujos de la guía para saber cómo poner la mano.</p>
+        <div class="row">
+          <button type="button" class="ghost" id="clearBtn">Borrar texto</button>
+          <button type="button" class="ghost" id="copyBtn">Copiar texto</button>
+        </div>
+
+        <h2>Enseñar una seña</h2>
+        <p class="sub">Escriba lo que debe decir, toque Guardar y haga la seña frente a la cámara, con una o con las dos manos. Tras la cuenta 3, 2, 1, el sistema la aprende.</p>
+        <form class="row" id="teachForm">
+          <input type="text" id="teachName" placeholder="Por ejemplo: Necesito mi historia clínica" aria-label="Frase que dice la seña" maxlength="160">
+          <button type="submit" class="teal" id="teachBtn" disabled>Guardar</button>
+        </form>
+
+        <p class="server-line"><span class="dot wait" id="serverDot"></span><span id="serverState">Conectando con el servidor…</span></p>
+
+        <h2>Guía de gestos</h2>
+        <p class="sub">Haga el gesto del dibujo para que el sistema diga la frase. Son frases de trámites en el hospital; con Editar puede cambiarlas.</p>
+        <ul class="db" id="db"></ul>
+
+        <details class="server">
+          <summary>Servidor</summary>
+          <p class="sub">Dirección del backend y clave del administrador (la clave se pide para editar frases, enseñar o borrar señas).</p>
+          <form id="serverForm">
+            <label>Dirección de la API
+              <input type="url" id="apiUrl" placeholder="https://su-api.onrender.com" required>
+            </label>
+            <label>Clave del administrador
+              <input type="password" id="apiKey" autocomplete="off" placeholder="Déjela vacía si no tiene">
+            </label>
+            <div class="row">
+              <button type="submit">Guardar y conectar</button>
+              <button type="button" class="ghost" id="resetBtn">Restablecer frases</button>
+            </div>
+          </form>
+        </details>
+      </section>
+    </div>
+
+    <p class="note">Los gestos de prueba no son señas oficiales de la Lengua de Señas Colombiana. Este prototipo reconoce formas fijas de una o dos manos; el sistema del proyecto reconocerá movimientos, con señas grabadas por la comunidad sorda. El video se analiza en el dispositivo y no se envía a ningún servidor.</p>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

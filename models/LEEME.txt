@@ -1,0 +1,1 @@
+Coloque aquí hand_landmarker.task (opcional, ver README).
