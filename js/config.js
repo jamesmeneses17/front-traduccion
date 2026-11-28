@@ -4,7 +4,7 @@
 // Al publicar, cámbiela por la dirección de su servicio en Render,
 // por ejemplo: https://traductor-lsc-api.onrender.com
 // También se puede cambiar desde la página, en el panel "Servidor".
-export const API_URL = 'http://localhost:3000';
+export const API_URL = 'https://apitraductor.disemsas.com';
 
 // Si cambia la versión de MediaPipe, cambie solo MEDIAPIPE_VERSION.
 
