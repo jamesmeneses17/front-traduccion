@@ -123,41 +123,92 @@ let running = false;
 let cameras = [];
 let cameraIndex = -1;
 
-async function startCamera(deviceId) {
+let facing = 'environment'; // lado de la cámara en uso: 'user' (frontal) o 'environment' (trasera)
+let currentDeviceId = '';
+
+// Abre la cámara. Con deviceId abre esa cámara; con facingExact exige ese lado;
+// sin nada pide la trasera (o la única que haya). Devuelve true si se abrió.
+async function startCamera(deviceId, facingExact) {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     setStatus('La cámara solo funciona si la página se abre con https o desde localhost.');
-    return;
+    return false;
   }
   const base = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } };
-  const constraints = { audio: false, video: deviceId ? { ...base, deviceId: { exact: deviceId } } : { ...base, facingMode: 'environment' } };
+  let video_;
+  if (deviceId) video_ = { ...base, deviceId: { exact: deviceId } };
+  else if (facingExact) video_ = { ...base, facingMode: { exact: facingExact } };
+  else video_ = { ...base, facingMode: 'environment' };
   try {
+    // Hay que soltar la cámara actual antes de pedir otra (en móviles solo una puede estar abierta)
     if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    stream = null;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: video_ });
     video.srcObject = stream;
     await video.play();
 
     const settings = stream.getVideoTracks()[0].getSettings();
-    // Espejo para la cámara frontal o la webcam del computador; la trasera se ve tal cual
-    $('stage').classList.toggle('mirror', settings.facingMode !== 'environment');
     cameras = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-    cameraIndex = Math.max(0, cameras.findIndex((d) => d.deviceId === settings.deviceId));
+    currentDeviceId = settings.deviceId || deviceId || '';
+    cameraIndex = Math.max(0, cameras.findIndex((d) => d.deviceId === currentDeviceId));
+
+    // Lado real de la cámara: lo que informa el navegador o, si no, lo que se pidió o el nombre
+    const label = stream.getVideoTracks()[0].label || '';
+    facing = settings.facingMode
+      || facingExact
+      || (/back|rear|trasera|posterior|environment/i.test(label) ? 'environment'
+        : /front|frontal|user|facetime/i.test(label) ? 'user'
+        : (deviceId ? facing : 'environment'));
+    // Espejo para la cámara frontal o la webcam del computador; la trasera se ve tal cual
+    $('stage').classList.toggle('mirror', facing !== 'environment');
 
     $('start').hidden = true;
     $('now').hidden = false;
     $('fps').hidden = false;
     $('live').classList.add('on');
     $('liveText').textContent = 'En vivo';
-    $('flipBtn').disabled = cameras.length < 2;
+    $('flipBtn').disabled = false;
     $('stopBtn').disabled = false;
     $('teachBtn').disabled = false;
     $('stopBtn').textContent = 'Pausar';
     setStatus('Haga un gesto con una o dos manos y sosténgalo medio segundo.');
     if (!running) { running = true; schedule(); }
+    return true;
   } catch (e) {
+    if (facingExact && e && (e.name === 'OverconstraintError' || e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) {
+      return false; // ese lado no existe en este dispositivo; quien llama prueba otra forma
+    }
     setStatus(e && e.name === 'NotAllowedError'
       ? 'No se dio permiso para la cámara. Actívelo en la configuración del navegador.'
       : 'No se pudo abrir la cámara. Verifique que ninguna otra aplicación la esté usando.');
+    return false;
   }
+}
+
+// Cambia de lado: primero por frontal/trasera (celulares) y, si no se puede, rota entre las cámaras listadas
+async function flipCamera() {
+  const flipBtn = $('flipBtn');
+  flipBtn.disabled = true;
+  const prevId = currentDeviceId;
+  const prevFacing = facing;
+  const wanted = facing === 'user' ? 'environment' : 'user';
+  let ok = await startCamera(null, wanted);
+  if (ok && currentDeviceId && currentDeviceId === prevId) ok = false; // abrió la misma cámara
+  if (!ok) {
+    cameras = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput');
+    const others = cameras.filter((d) => d.deviceId && d.deviceId !== prevId);
+    if (others.length) {
+      const i = Math.max(0, cameras.findIndex((d) => d.deviceId === prevId));
+      const next = cameras[(i + 1) % cameras.length];
+      ok = await startCamera(next.deviceId);
+    }
+  }
+  if (!ok) {
+    // No hay otra cámara: se vuelve a la anterior para no dejar la pantalla sin imagen
+    facing = prevFacing;
+    await startCamera(prevId || undefined);
+    setStatus('Este dispositivo solo tiene una cámara.');
+  }
+  flipBtn.disabled = false;
 }
 
 function stopCamera() {
@@ -385,14 +436,10 @@ $('startBtn').addEventListener('click', () => {
   try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e) {} // habilita la voz en iPhone
   startCamera();
 });
-$('flipBtn').addEventListener('click', () => {
-  if (cameras.length < 2) return;
-  cameraIndex = (cameraIndex + 1) % cameras.length;
-  startCamera(cameras[cameraIndex].deviceId);
-});
+$('flipBtn').addEventListener('click', flipCamera);
 $('stopBtn').addEventListener('click', () => {
   if (running) stopCamera();
-  else startCamera(cameras[cameraIndex]?.deviceId);
+  else startCamera(currentDeviceId || undefined);
 });
 $('voiceBtn').addEventListener('click', () => {
   voiceOn = !voiceOn;
