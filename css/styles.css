@@ -42,6 +42,8 @@ header p { margin: 4px 0 0; color: var(--soft); font-size: 14px; }
 /* Modo video: se ve el encuadre completo (brazos incluidos), sin recortar */
 .stage.vid { background: #14201F; }
 .stage.vid video, .stage.vid canvas { object-fit: contain; }
+/* Con un video no se muestra ningún mensaje encima: solo la imagen con manos y brazos dibujados */
+.stage.vid .live, .stage.vid .fps, .stage.vid .now { display: none !important; }
 .videobox { margin-top: 10px; display: grid; gap: 8px; }
 .vrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .filebtn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--green); color: var(--green); background: #FFFFFF; font-weight: 600; font-size: 14px; cursor: pointer; position: relative; overflow: hidden; }
