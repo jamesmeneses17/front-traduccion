@@ -16,6 +16,10 @@ export const LOCAL_MODEL = 'models/hand_landmarker.task';
 export const REMOTE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
+// Video fijo de la página. Si hay una ruta aquí, la página muestra ese video (con las manos y los
+// brazos dibujados) y NO usa la cámara. Para volver a la cámara en tiempo real, deje esto vacío: ''
+export const VIDEO_SRC = 'video/senas.mp4';
+
 // Modelo de pose (hombros, codos y muñecas). Solo se descarga al analizar un video.
 export const POSE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';

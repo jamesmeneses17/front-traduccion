@@ -1,7 +1,7 @@
 // Hilo aparte para los brazos y el cuerpo (detector de pose de MediaPipe).
 // Va separado del detector de manos porque MediaPipe no deja crear dos detectores
 // en el mismo hilo ("ModuleFactory not set"). Solo se usa al analizar un video.
-import { VISION_BUNDLE, WASM_BASE, POSE_MODEL } from './config.js?v=8';
+import { VISION_BUNDLE, WASM_BASE, POSE_MODEL } from './config.js?v=9';
 
 let pose = null;
 let lastTs = -1;

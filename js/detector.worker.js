@@ -1,6 +1,6 @@
 // Hilo aparte (Web Worker) que ejecuta el detector de manos de MediaPipe.
 // Así el análisis no bloquea la pantalla y el video no se traba.
-import { VISION_BUNDLE, WASM_BASE, LOCAL_MODEL, REMOTE_MODEL } from './config.js?v=8';
+import { VISION_BUNDLE, WASM_BASE, LOCAL_MODEL, REMOTE_MODEL } from './config.js?v=9';
 
 let landmarker = null;
 let lastTs = -1;

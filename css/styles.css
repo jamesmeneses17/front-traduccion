@@ -135,3 +135,9 @@ details.server summary { cursor: pointer; font-weight: 600; }
 details.server label { display: grid; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--soft); }
 details.server input { width: 100%; font-family: inherit; font-size: 16px; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); padding: 0 12px; background: #FFFFFF; color: var(--ink); }
 details.server .row { margin-top: 12px; flex-wrap: wrap; }
+
+/* Con un video en pantalla no se muestran las cajas de traducción */
+body.modo-video #transBox { display: none; }
+/* Video fijo de la página: sin cámara ni botones de cámara */
+body.solo-video .flip, body.solo-video #start, body.solo-video .bar, body.solo-video .vrow,
+body.solo-video #armRow, body.solo-video #vidNote, body.solo-video .quality, body.solo-video #voiceRow { display: none !important; }

@@ -1,11 +1,11 @@
 // Aplicación principal (frontend): cámara, envío de cuadros al detector, traducción en vivo
 // con una o dos manos, voz, enseñanza de señas y guía de gestos.
 // Los gestos y frases se guardan en el backend; si no responde, se usa una copia local.
-import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=8';
-import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=8';
-import { handIcon } from './icons.js?v=8';
-import { GESTOS_BASE } from './gestos-base.js?v=8';
-import { api } from './api.js?v=8';
+import { QUALITY, VIDEO_WIDTH, VIDEO_SRC, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=9';
+import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=9';
+import { handIcon } from './icons.js?v=9';
+import { GESTOS_BASE } from './gestos-base.js?v=9';
+import { api } from './api.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -68,7 +68,7 @@ const FAST_MS = 45;
 function spawn(kind) {
   return new Promise((resolve) => {
     let w;
-    try { w = new Worker(new URL('./detector.worker.js?v=8', import.meta.url), { type: 'module' }); }
+    try { w = new Worker(new URL('./detector.worker.js?v=9', import.meta.url), { type: 'module' }); }
     catch (e) { resolve(null); return; }
     const done = (value) => { clearTimeout(timer); resolve(value); };
     const timer = setTimeout(() => { w.terminate(); done(null); }, 60000);
@@ -109,6 +109,7 @@ async function startDetector() {
   detectorReady = true;
   $('loadMsg').textContent = 'Listo.';
   $('startBtn').disabled = false;
+  if (mode === 'video') setStatus('');
   $('videoFile').disabled = false;
   $('videoLabel').setAttribute('aria-disabled', 'false');
 }
@@ -223,6 +224,7 @@ function leaveVideo() {
   video.load();
   if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = ''; }
   $('stage').classList.remove('vid');
+  document.body.classList.remove('modo-video');
   lastArms = null;
   video.muted = true;
   fitStage();
@@ -237,16 +239,22 @@ function leaveVideo() {
 function openVideo(file) {
   if (!file) return;
   if (!file.type.startsWith('video/')) { setStatus('Elija un archivo de video.'); return; }
-  // Se suelta la cámara y se reproduce el archivo en el mismo recuadro
-  if (stream) stream.getTracks().forEach((t) => t.stop());
-  stream = null;
   if (videoUrl) URL.revokeObjectURL(videoUrl);
   videoUrl = URL.createObjectURL(file);
+  playVideo(videoUrl, false);
+}
+
+// Reproduce un video (archivo subido o el video fijo de la página) en el recuadro principal
+function playVideo(src, loop) {
+  // Se suelta la cámara y se reproduce el video en el mismo recuadro
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
   video.srcObject = null;
-  video.src = videoUrl;
+  video.src = src;
   video.muted = false; // audio original del video
   $('vidMute').textContent = 'Sonido: sí';
-  video.loop = false;
+  video.loop = loop;
+  document.body.classList.add('modo-video');
   applySpeed();
   mode = 'video';
   words = [];
@@ -268,7 +276,7 @@ function openVideo(file) {
   $('teachBtn').disabled = false;
   $('live').classList.add('on');
   $('liveText').textContent = 'Video';
-  setStatus('Reproduciendo el video. Las manos y los brazos se dibujan sobre la imagen.');
+  setStatus(detectorReady ? '' : 'Preparando el análisis de manos y brazos…');
   running = true;
   video.play().catch(() => {
     // Si el navegador no deja iniciar con sonido, arranca en silencio y se puede activar el sonido
@@ -288,7 +296,7 @@ function ensurePose() {
   if (poseWorker || poseLoading || !$('armChk').checked) return;
   poseLoading = true;
   setStatus('Cargando el detector de brazos (primera vez)…');
-  try { poseWorker = new Worker(new URL('./pose.worker.js?v=8', import.meta.url), { type: 'module' }); }
+  try { poseWorker = new Worker(new URL('./pose.worker.js?v=9', import.meta.url), { type: 'module' }); }
   catch (e) { poseLoading = false; setStatus('Este navegador no puede mostrar los brazos; se muestran solo las manos.'); return; }
   poseWorker.onmessage = (event) => {
     const m = event.data;
@@ -796,6 +804,11 @@ $('resetBtn').addEventListener('click', async () => {
 });
 
 /* ---------------- Inicio ---------------- */
+// Con VIDEO_SRC la página muestra ese video fijo y no abre la cámara
+if (VIDEO_SRC) {
+  document.body.classList.add('solo-video');
+  playVideo(VIDEO_SRC, true);
+}
 renderDb();
 renderCaption();
 startDetector();
