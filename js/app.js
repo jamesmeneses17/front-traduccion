@@ -1,11 +1,11 @@
 // Aplicación principal (frontend): cámara, envío de cuadros al detector, traducción en vivo
 // con una o dos manos, voz, enseñanza de señas y guía de gestos.
 // Los gestos y frases se guardan en el backend; si no responde, se usa una copia local.
-import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js';
-import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js';
-import { handIcon } from './icons.js';
-import { GESTOS_BASE } from './gestos-base.js';
-import { api } from './api.js';
+import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=5';
+import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=5';
+import { handIcon } from './icons.js?v=5';
+import { GESTOS_BASE } from './gestos-base.js?v=5';
+import { api } from './api.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -68,7 +68,7 @@ const FAST_MS = 45;
 function spawn(kind) {
   return new Promise((resolve) => {
     let w;
-    try { w = new Worker(new URL('./detector.worker.js', import.meta.url), { type: 'module' }); }
+    try { w = new Worker(new URL('./detector.worker.js?v=5', import.meta.url), { type: 'module' }); }
     catch (e) { resolve(null); return; }
     const done = (value) => { clearTimeout(timer); resolve(value); };
     const timer = setTimeout(() => { w.terminate(); done(null); }, 60000);

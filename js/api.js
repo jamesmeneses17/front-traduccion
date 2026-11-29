@@ -1,5 +1,5 @@
 // Comunicación con el backend (API REST).
-import { API_URL } from './config.js';
+import { API_URL } from './config.js?v=5';
 
 const KEY_URL = 'lsc-api-url';
 const KEY_CLAVE = 'lsc-api-clave';
