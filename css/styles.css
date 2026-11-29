@@ -50,10 +50,10 @@ header p { margin: 4px 0 0; color: var(--soft); font-size: 14px; }
 .filebtn input:disabled { cursor: default; }
 .filebtn:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
 .vrow .ghost { font-size: 14px; }
-.vctl { display: flex; gap: 8px; align-items: center; }
+.vctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .vctl button { min-height: 40px; font-size: 14px; min-width: 88px; }
 .vctl select { flex: none; min-height: 40px; width: 84px; font-size: 14px; }
-.vctl input[type=range] { flex: 1; accent-color: var(--green); }
+.vctl input[type=range] { flex: 1; min-width: 120px; accent-color: var(--green); }
 .vctl span { font-size: 13px; color: var(--soft); min-width: 36px; text-align: right; }
 .armchk { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--soft); }
 .videobox .sub { margin: 0; }

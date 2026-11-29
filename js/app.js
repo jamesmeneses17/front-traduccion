@@ -1,11 +1,11 @@
 // Aplicación principal (frontend): cámara, envío de cuadros al detector, traducción en vivo
 // con una o dos manos, voz, enseñanza de señas y guía de gestos.
 // Los gestos y frases se guardan en el backend; si no responde, se usa una copia local.
-import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=6';
-import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=6';
-import { handIcon } from './icons.js?v=6';
-import { GESTOS_BASE } from './gestos-base.js?v=6';
-import { api } from './api.js?v=6';
+import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=8';
+import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=8';
+import { handIcon } from './icons.js?v=8';
+import { GESTOS_BASE } from './gestos-base.js?v=8';
+import { api } from './api.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -68,7 +68,7 @@ const FAST_MS = 45;
 function spawn(kind) {
   return new Promise((resolve) => {
     let w;
-    try { w = new Worker(new URL('./detector.worker.js?v=6', import.meta.url), { type: 'module' }); }
+    try { w = new Worker(new URL('./detector.worker.js?v=8', import.meta.url), { type: 'module' }); }
     catch (e) { resolve(null); return; }
     const done = (value) => { clearTimeout(timer); resolve(value); };
     const timer = setTimeout(() => { w.terminate(); done(null); }, 60000);
@@ -104,8 +104,6 @@ async function startDetector() {
   worker.onmessage = (event) => {
     const m = event.data;
     if (m.type === 'result') onResult(m);
-    else if (m.type === 'poseReady') { poseReady = true; poseLoading = false; setStatus('Brazos listos.'); }
-    else if (m.type === 'poseError') { poseLoading = false; setStatus('No se pudieron cargar los brazos; se muestran solo las manos.'); }
   };
   worker.onerror = () => { busy = false; };
   detectorReady = true;
@@ -225,6 +223,9 @@ function leaveVideo() {
   video.load();
   if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = ''; }
   $('stage').classList.remove('vid');
+  lastArms = null;
+  video.muted = true;
+  fitStage();
   $('vctl').hidden = true;
   $('armRow').hidden = true;
   $('vidNote').hidden = true;
@@ -243,11 +244,13 @@ function openVideo(file) {
   videoUrl = URL.createObjectURL(file);
   video.srcObject = null;
   video.src = videoUrl;
-  video.muted = true;
+  video.muted = false; // audio original del video
+  $('vidMute').textContent = 'Sonido: sí';
   video.loop = false;
   applySpeed();
   mode = 'video';
   words = [];
+  lastArms = null;
   renderCaption();
   committed = null; cand = null; smooth = [];
   octx.clearRect(0, 0, overlay.width, overlay.height);
@@ -267,16 +270,38 @@ function openVideo(file) {
   $('liveText').textContent = 'Video';
   setStatus('Reproduciendo el video. Las manos y los brazos se dibujan sobre la imagen.');
   running = true;
-  video.play().catch(() => setStatus('Toque “Reproducir” para iniciar el video.'));
+  video.play().catch(() => {
+    // Si el navegador no deja iniciar con sonido, arranca en silencio y se puede activar el sonido
+    video.muted = true;
+    $('vidMute').textContent = 'Sonido: no';
+    video.play().catch(() => setStatus('Toque “Reproducir” para iniciar el video.'));
+  });
   schedule();
   ensurePose();
 }
 
+let poseWorker = null;
+let poseBusy = false;
+let poseBusySince = 0;
+let lastArms = null;
 function ensurePose() {
-  if (poseReady || poseLoading || !worker || !$('armChk').checked) return;
+  if (poseWorker || poseLoading || !$('armChk').checked) return;
   poseLoading = true;
   setStatus('Cargando el detector de brazos (primera vez)…');
-  worker.postMessage({ type: 'initPose' });
+  try { poseWorker = new Worker(new URL('./pose.worker.js?v=8', import.meta.url), { type: 'module' }); }
+  catch (e) { poseLoading = false; setStatus('Este navegador no puede mostrar los brazos; se muestran solo las manos.'); return; }
+  poseWorker.onmessage = (event) => {
+    const m = event.data;
+    if (m.type === 'ready') { poseReady = true; poseLoading = false; setStatus('Brazos listos.'); }
+    else if (m.type === 'arms') { poseBusy = false; lastArms = m.arms; }
+    else if (m.type === 'error') {
+      console.warn('Brazos:', m.message);
+      poseLoading = false; poseWorker.terminate(); poseWorker = null;
+      setStatus('No se pudieron cargar los brazos (' + m.message.slice(0, 120) + '); se muestran solo las manos.');
+    }
+  };
+  poseWorker.onerror = () => { poseLoading = false; };
+  poseWorker.postMessage({ type: 'init' });
 }
 
 $('videoFile').addEventListener('change', (ev) => {
@@ -292,6 +317,23 @@ function applySpeed() {
   video.playbackRate = r;
 }
 $('vidSpeed').addEventListener('change', applySpeed);
+$('vidMute').addEventListener('click', () => {
+  video.muted = !video.muted;
+  $('vidMute').textContent = 'Sonido: ' + (video.muted ? 'no' : 'sí');
+});
+// El recuadro toma la forma del video (los de WhatsApp suelen ser verticales)
+function fitStage() {
+  const st = $('stage');
+  if (mode === 'video' && video.videoWidth) {
+    const r = video.videoWidth / video.videoHeight;
+    st.style.aspectRatio = String(r);
+    st.style.maxWidth = `calc(72vh * ${r})`;
+    st.style.marginInline = 'auto';
+  } else {
+    st.style.aspectRatio = st.style.maxWidth = st.style.marginInline = '';
+  }
+}
+video.addEventListener('loadedmetadata', fitStage);
 video.addEventListener('loadedmetadata', () => { if (mode === 'video') applySpeed(); });
 $('vidPlay').addEventListener('click', () => {
   if (video.ended) video.currentTime = 0;
@@ -356,7 +398,12 @@ async function pump() {
     sctx.drawImage(video, 0, 0, w, h);
     try {
       const bitmap = await createImageBitmap(small);
-      worker.postMessage({ type: 'frame', bitmap, ts: performance.now(), pose: mode === 'video' && poseReady && $('armChk').checked }, [bitmap]);
+      if (poseBusy && performance.now() - poseBusySince > 3000) poseBusy = false;
+      if (mode === 'video' && poseReady && !poseBusy && $('armChk').checked) {
+        poseBusy = true; poseBusySince = performance.now();
+        poseWorker.postMessage({ type: 'frame', bitmap, ts: performance.now() }); // copia: el original va al detector de manos
+      }
+      worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [bitmap]);
     } catch (e) {
       busy = false;
     }
@@ -385,7 +432,7 @@ function onResult(m) {
   const h = video.videoHeight;
   if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
   octx.clearRect(0, 0, w, h);
-  if (m.arms) drawArms(m.arms, w, h);
+  if (mode === 'video' && lastArms && $('armChk').checked) drawArms(lastArms, w, h);
   const now = performance.now();
 
   if (!m.hands || !m.hands.length) {
@@ -528,7 +575,7 @@ function loadVoices() {
 }
 const currentVoice = () => voices.find((v) => v.name === $('voiceSel').value) || voices[0] || null;
 function say(text) {
-  if (!voiceOn || !('speechSynthesis' in window)) return;
+  if (!voiceOn || mode === 'video' || !('speechSynthesis' in window)) return; // con un video se oye su audio original
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
