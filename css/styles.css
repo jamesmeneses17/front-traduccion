@@ -141,3 +141,7 @@ body.modo-video #transBox { display: none; }
 /* Video fijo de la página: sin cámara ni botones de cámara */
 body.solo-video .flip, body.solo-video #start, body.solo-video .bar, body.solo-video .vrow,
 body.solo-video #armRow, body.solo-video #vidNote, body.solo-video .quality, body.solo-video #voiceRow { display: none !important; }
+
+/* Texto arriba del video fijo */
+.video-title { display: none; margin: 0 0 10px; font-size: clamp(20px, 4vw, 26px); font-weight: 700; line-height: 1.25; color: var(--green); text-align: center; }
+body.solo-video .video-title { display: block; }
