@@ -39,6 +39,24 @@ header p { margin: 4px 0 0; color: var(--soft); font-size: 14px; }
 .fps { right: 60px; font-weight: 500; color: var(--soft); }
 .stage .flip { position: absolute; top: 6px; right: 10px; z-index: 2; width: 40px; min-height: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); color: var(--green); border: 1px solid var(--line); }
 
+/* Modo video: se ve el encuadre completo (brazos incluidos), sin recortar */
+.stage.vid { background: #14201F; }
+.stage.vid video, .stage.vid canvas { object-fit: contain; }
+.videobox { margin-top: 10px; display: grid; gap: 8px; }
+.vrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.filebtn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--green); color: var(--green); background: #FFFFFF; font-weight: 600; font-size: 14px; cursor: pointer; position: relative; overflow: hidden; }
+.filebtn[aria-disabled="true"] { opacity: .45; cursor: default; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.filebtn input:disabled { cursor: default; }
+.filebtn:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
+.vrow .ghost { font-size: 14px; }
+.vctl { display: flex; gap: 8px; align-items: center; }
+.vctl button { min-height: 40px; font-size: 14px; min-width: 88px; }
+.vctl input[type=range] { flex: 1; accent-color: var(--green); }
+.vctl span { font-size: 13px; color: var(--soft); min-width: 36px; text-align: right; }
+.armchk { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--soft); }
+.videobox .sub { margin: 0; }
+
 /* Guía rápida de gestos: iconos pequeños arriba */
 .guide-strip { margin-top: 12px; }
 .guide-strip ul { list-style: none; margin: 0; padding: 2px 0 6px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; }

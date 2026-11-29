@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Traductor de señas en vivo</title>
   <meta name="description" content="Prototipo de traductor de señas en tiempo real con la cámara. Proyecto de tesis, Ingeniería de Sistemas, UniPutumayo.">
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
   <main class="wrap">
@@ -47,6 +47,22 @@
         <div class="bar">
           <button type="button" class="ghost" id="voiceBtn" aria-pressed="true">Voz: sí</button>
           <button type="button" class="ghost" id="stopBtn" disabled>Pausar</button>
+        </div>
+        <div class="videobox">
+          <div class="vrow">
+            <label class="filebtn" id="videoLabel" aria-disabled="true">
+              Subir un video
+              <input type="file" id="videoFile" accept="video/*" disabled>
+            </label>
+            <button type="button" class="ghost" id="backCam" hidden>Volver a la cámara</button>
+          </div>
+          <div class="vctl" id="vctl" hidden>
+            <button type="button" class="ghost" id="vidPlay" aria-label="Reproducir o pausar">Pausar</button>
+            <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición del video">
+            <span id="vtime">0:00</span>
+          </div>
+          <label class="armchk" id="armRow" hidden><input type="checkbox" id="armChk" checked> Mostrar brazos (hombro, codo y muñeca)</label>
+          <p class="sub" id="vidNote" hidden>Se analiza el video en este dispositivo. Se dibujan las manos y los brazos de la persona. Si la mano se ve muy pequeña, acérquela o use un video con mejor encuadre.</p>
         </div>
         <label class="quality">Calidad del análisis
           <select id="quality">
@@ -100,6 +116,6 @@
     <p class="note">Los gestos de prueba no son señas oficiales de la Lengua de Señas Colombiana. Este prototipo reconoce formas fijas de una o dos manos; el sistema del proyecto reconocerá movimientos, con señas grabadas por la comunidad sorda. El video se analiza en el dispositivo y no se envía a ningún lado.</p>
   </main>
 
-  <script type="module" src="js/app.js?v=3"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

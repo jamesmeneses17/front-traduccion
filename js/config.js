@@ -16,6 +16,13 @@ export const LOCAL_MODEL = 'models/hand_landmarker.task';
 export const REMOTE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
+// Modelo de pose (hombros, codos y muñecas). Solo se descarga al analizar un video.
+export const POSE_MODEL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+
+// Ancho del análisis para videos subidos: la persona suele verse de lejos y la mano es pequeña.
+export const VIDEO_WIDTH = { normal: 640, ligero: 480 };
+
 // Calidad del análisis. "ligero" reduce el tamaño de la imagen y los cuadros por segundo
 // para celulares lentos. El video en pantalla siempre se ve fluido: lo que cambia es
 // cuántas veces por segundo se analiza la mano.

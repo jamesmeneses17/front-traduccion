@@ -1,7 +1,7 @@
 // Aplicación principal (frontend): cámara, envío de cuadros al detector, traducción en vivo
 // con una o dos manos, voz, enseñanza de señas y guía de gestos.
 // Los gestos y frases se guardan en el backend; si no responde, se usa una copia local.
-import { QUALITY, HOLD_MS, GAP_MS, STORE_KEY } from './config.js';
+import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js';
 import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js';
 import { handIcon } from './icons.js';
 import { GESTOS_BASE } from './gestos-base.js';
@@ -101,11 +101,18 @@ async function startDetector() {
   }
   worker = best.w;
   delegate = best.info.delegate;
-  worker.onmessage = (event) => { if (event.data.type === 'result') onResult(event.data); };
+  worker.onmessage = (event) => {
+    const m = event.data;
+    if (m.type === 'result') onResult(m);
+    else if (m.type === 'poseReady') { poseReady = true; poseLoading = false; setStatus('Brazos listos.'); }
+    else if (m.type === 'poseError') { poseLoading = false; setStatus('No se pudieron cargar los brazos; se muestran solo las manos.'); }
+  };
   worker.onerror = () => { busy = false; };
   detectorReady = true;
   $('loadMsg').textContent = 'Listo.';
   $('startBtn').disabled = false;
+  $('videoFile').disabled = false;
+  $('videoLabel').setAttribute('aria-disabled', 'false');
 }
 
 /* ---------------- Cámara ---------------- */
@@ -124,6 +131,7 @@ async function startCamera(deviceId, facingExact) {
     setStatus('La cámara solo funciona si la página se abre con https o desde localhost.');
     return false;
   }
+  if (mode === 'video') leaveVideo();
   const base = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } };
   let video_;
   if (deviceId) video_ = { ...base, deviceId: { exact: deviceId } };
@@ -162,7 +170,8 @@ async function startCamera(deviceId, facingExact) {
     $('teachBtn').disabled = false;
     $('stopBtn').textContent = 'Pausar';
     setStatus('Haga un gesto con una o dos manos y sosténgalo medio segundo.');
-    if (!running) { running = true; schedule(); }
+    running = true;
+    schedule();
     return true;
   } catch (e) {
     if (facingExact && e && (e.name === 'OverconstraintError' || e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) {
@@ -202,6 +211,99 @@ async function flipCamera() {
   flipBtn.disabled = false;
 }
 
+/* ---------------- Video subido ---------------- */
+let mode = 'camera'; // 'camera' o 'video'
+let videoUrl = '';
+let poseReady = false;
+let poseLoading = false;
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function leaveVideo() {
+  mode = 'camera';
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = ''; }
+  $('stage').classList.remove('vid');
+  $('vctl').hidden = true;
+  $('armRow').hidden = true;
+  $('vidNote').hidden = true;
+  $('backCam').hidden = true;
+  $('flipBtn').hidden = false;
+  $('stopBtn').textContent = 'Pausar';
+}
+
+function openVideo(file) {
+  if (!file) return;
+  if (!file.type.startsWith('video/')) { setStatus('Elija un archivo de video.'); return; }
+  // Se suelta la cámara y se reproduce el archivo en el mismo recuadro
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = URL.createObjectURL(file);
+  video.srcObject = null;
+  video.src = videoUrl;
+  video.muted = true;
+  video.loop = false;
+  mode = 'video';
+  words = [];
+  renderCaption();
+  committed = null; cand = null; smooth = [];
+  octx.clearRect(0, 0, overlay.width, overlay.height);
+  $('stage').classList.add('vid');
+  $('stage').classList.remove('mirror');
+  $('start').hidden = true;
+  $('now').hidden = false;
+  $('fps').hidden = false;
+  $('flipBtn').hidden = true;
+  $('vctl').hidden = false;
+  $('armRow').hidden = false;
+  $('vidNote').hidden = false;
+  $('backCam').hidden = false;
+  $('stopBtn').disabled = false;
+  $('teachBtn').disabled = false;
+  $('live').classList.add('on');
+  $('liveText').textContent = 'Video';
+  setStatus('Reproduciendo el video. Las manos y los brazos se dibujan sobre la imagen.');
+  running = true;
+  video.play().catch(() => setStatus('Toque “Reproducir” para iniciar el video.'));
+  schedule();
+  ensurePose();
+}
+
+function ensurePose() {
+  if (poseReady || poseLoading || !worker || !$('armChk').checked) return;
+  poseLoading = true;
+  setStatus('Cargando el detector de brazos (primera vez)…');
+  worker.postMessage({ type: 'initPose' });
+}
+
+$('videoFile').addEventListener('change', (ev) => {
+  openVideo(ev.target.files[0]);
+  ev.target.value = ''; // permite volver a elegir el mismo archivo
+});
+$('backCam').addEventListener('click', () => startCamera());
+$('armChk').addEventListener('change', ensurePose);
+$('vidPlay').addEventListener('click', () => {
+  if (video.ended) video.currentTime = 0;
+  if (video.paused) video.play(); else video.pause();
+});
+video.addEventListener('play', () => { if (mode === 'video') { $('vidPlay').textContent = 'Pausar'; $('stopBtn').textContent = 'Pausar'; schedule(); } });
+video.addEventListener('pause', () => { if (mode === 'video') { $('vidPlay').textContent = video.ended ? 'Repetir' : 'Reproducir'; $('stopBtn').textContent = 'Reanudar'; } });
+video.addEventListener('ended', () => { if (mode === 'video') $('vidPlay').textContent = 'Repetir'; });
+video.addEventListener('timeupdate', () => {
+  if (mode !== 'video' || !video.duration) return;
+  $('seek').value = Math.round((video.currentTime / video.duration) * 1000);
+  $('vtime').textContent = fmtTime(video.currentTime);
+});
+$('seek').addEventListener('input', () => {
+  if (mode === 'video' && video.duration) { video.currentTime = (Number($('seek').value) / 1000) * video.duration; schedule(); }
+});
+video.addEventListener('seeked', () => { if (mode === 'video') schedule(); });
+video.addEventListener('error', () => {
+  if (mode === 'video') setStatus('El navegador no pudo abrir este video. Pruebe con un archivo MP4 (H.264) o WebM.');
+});
+
 function stopCamera() {
   running = false;
   if (stream) stream.getTracks().forEach((t) => t.stop());
@@ -222,13 +324,16 @@ let lastSend = 0;
 const quality = () => QUALITY[$('quality').value] || QUALITY.normal;
 const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 
+let pumpHandle = 0;
 function schedule() {
   if (!running) return;
-  if (hasRVFC) video.requestVideoFrameCallback(pump);
-  else requestAnimationFrame(pump);
+  // Una sola cadena de cuadros a la vez (al cambiar entre cámara y video no se duplican)
+  if (pumpHandle) { if (hasRVFC) video.cancelVideoFrameCallback(pumpHandle); else cancelAnimationFrame(pumpHandle); }
+  pumpHandle = hasRVFC ? video.requestVideoFrameCallback(pump) : requestAnimationFrame(pump);
 }
 
 async function pump() {
+  pumpHandle = 0;
   const now = performance.now();
   if (busy && now - busySince > 3000) busy = false; // seguridad si un cuadro se perdió
   const q = quality();
@@ -236,13 +341,13 @@ async function pump() {
     busy = true;
     busySince = now;
     lastSend = now;
-    const w = q.width;
+    const w = mode === 'video' ? (VIDEO_WIDTH[$('quality').value] || VIDEO_WIDTH.normal) : q.width;
     const h = Math.round((w * video.videoHeight) / video.videoWidth);
     if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
     sctx.drawImage(video, 0, 0, w, h);
     try {
       const bitmap = await createImageBitmap(small);
-      worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [bitmap]);
+      worker.postMessage({ type: 'frame', bitmap, ts: performance.now(), pose: mode === 'video' && poseReady && $('armChk').checked }, [bitmap]);
     } catch (e) {
       busy = false;
     }
@@ -271,6 +376,7 @@ function onResult(m) {
   const h = video.videoHeight;
   if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
   octx.clearRect(0, 0, w, h);
+  if (m.arms) drawArms(m.arms, w, h);
   const now = performance.now();
 
   if (!m.hands || !m.hands.length) {
@@ -302,6 +408,39 @@ function onResult(m) {
   else if (id && id !== committed && now - candSince >= HOLD_MS) { committed = id; addWord(c.gesto); }
 }
 
+// Brazos de la persona del video: hombros, codos y muñecas (puntos 11 a 16 de la pose)
+const ARM_LINKS = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5]]; // hombros, brazo izquierdo, brazo derecho
+function drawArms(arms, w, h) {
+  const u = Math.max(w, h) / 320;
+  const ok = (a) => a[2] >= 0.4;
+  octx.lineCap = 'round';
+  octx.strokeStyle = 'rgba(255, 255, 255, .9)';
+  octx.lineWidth = 5.5 * u;
+  octx.beginPath();
+  for (const [a, b] of ARM_LINKS) {
+    if (!ok(arms[a]) || !ok(arms[b])) continue;
+    octx.moveTo(arms[a][0] * w, arms[a][1] * h);
+    octx.lineTo(arms[b][0] * w, arms[b][1] * h);
+  }
+  octx.stroke();
+  octx.strokeStyle = '#1B6B62';
+  octx.lineWidth = 3 * u;
+  octx.beginPath();
+  for (const [a, b] of ARM_LINKS) {
+    if (!ok(arms[a]) || !ok(arms[b])) continue;
+    octx.moveTo(arms[a][0] * w, arms[a][1] * h);
+    octx.lineTo(arms[b][0] * w, arms[b][1] * h);
+  }
+  octx.stroke();
+  octx.fillStyle = '#F2A93B';
+  for (const a of arms) {
+    if (!ok(a)) continue;
+    octx.beginPath();
+    octx.arc(a[0] * w, a[1] * h, 4 * u, 0, Math.PI * 2);
+    octx.fill();
+  }
+}
+
 function drawHand(px, w, h, color) {
   const u = Math.max(w, h) / 320;
   octx.strokeStyle = color;
@@ -324,7 +463,7 @@ function updateStats(ms) {
     const avg = Math.round(stat.ms / stat.n);
     $('fps').textContent = `${fps} análisis/s · ${delegate === 'GPU' ? 'GPU' : 'CPU'} · ${avg} ms`;
     slowWindows = avg > 90 ? slowWindows + 1 : 0;
-    if (slowWindows === 3 && $('quality').value === 'normal' && running) {
+    if (slowWindows === 3 && $('quality').value === 'normal' && running && mode === 'camera') {
       setStatus('El análisis va lento en este equipo. Pruebe con Calidad: Ligero.');
     }
     stat = { n: 0, ms: 0, since: now };
@@ -429,6 +568,7 @@ $('startBtn').addEventListener('click', () => {
 });
 $('flipBtn').addEventListener('click', flipCamera);
 $('stopBtn').addEventListener('click', () => {
+  if (mode === 'video') { $('vidPlay').click(); return; }
   if (running) stopCamera();
   else startCamera(currentDeviceId || undefined);
 });

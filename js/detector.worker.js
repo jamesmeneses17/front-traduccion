@@ -1,9 +1,24 @@
 // Hilo aparte (Web Worker) que ejecuta el detector de manos de MediaPipe.
 // Así el análisis no bloquea la pantalla y el video no se traba.
-import { VISION_BUNDLE, WASM_BASE, LOCAL_MODEL, REMOTE_MODEL } from './config.js';
+import { VISION_BUNDLE, WASM_BASE, LOCAL_MODEL, REMOTE_MODEL, POSE_MODEL } from './config.js';
 
 let landmarker = null;
+let visionFiles = null;
+let poseLandmarker = null;
+let poseTs = -1;
 let lastTs = -1;
+
+// Detector de pose (brazos). Se crea solo cuando se analiza un video; siempre en CPU
+// para no pelear la tarjeta gráfica con el detector de manos.
+async function initPose() {
+  if (poseLandmarker) return;
+  const { PoseLandmarker } = await import(VISION_BUNDLE);
+  poseLandmarker = await PoseLandmarker.createFromOptions(visionFiles, {
+    baseOptions: { modelAssetPath: POSE_MODEL, delegate: 'CPU' },
+    runningMode: 'VIDEO',
+    numPoses: 1,
+  });
+}
 
 async function exists(url) {
   try {
@@ -20,6 +35,7 @@ async function init(delegate) {
   const { FilesetResolver, HandLandmarker } = await import(VISION_BUNDLE);
   // true = cargar los archivos WASM como módulos ES (necesario dentro de un worker de tipo módulo)
   const vision = await FilesetResolver.forVisionTasks(WASM_BASE, true);
+  visionFiles = vision;
   if (delegate === 'GPU' && typeof OffscreenCanvas === 'undefined') throw new Error('Sin OffscreenCanvas');
 
   const localUrl = new URL('../' + LOCAL_MODEL, import.meta.url).href;
@@ -67,20 +83,38 @@ self.onmessage = async (event) => {
     return;
   }
 
+  if (msg.type === 'initPose') {
+    try {
+      await initPose();
+      self.postMessage({ type: 'poseReady' });
+    } catch (e) {
+      self.postMessage({ type: 'poseError', message: String((e && e.message) || e) });
+    }
+    return;
+  }
+
   if (msg.type === 'frame') {
     const t0 = performance.now();
     let hands = [];
+    let arms = null;
     try {
       // MediaPipe exige marcas de tiempo siempre crecientes
       const ts = Math.max(Math.round(msg.ts), lastTs + 1);
       lastTs = ts;
       const result = landmarker.detectForVideo(msg.bitmap, ts);
       hands = (result.landmarks || []).map((lm) => lm.map((p) => [p.x, p.y]));
+      if (msg.pose && poseLandmarker) {
+        poseTs = Math.max(ts, poseTs + 1);
+        const pr = poseLandmarker.detectForVideo(msg.bitmap, poseTs);
+        const lm = pr.landmarks && pr.landmarks[0];
+        // Puntos 11 a 16: hombro, codo y muñeca de cada lado -> [x, y, visibilidad]
+        if (lm) arms = [11, 12, 13, 14, 15, 16].map((i) => [lm[i].x, lm[i].y, lm[i].visibility ?? 1]);
+      }
     } catch (e) {
       // un cuadro fallido no detiene el análisis
     } finally {
       msg.bitmap.close();
     }
-    self.postMessage({ type: 'result', hands, ms: performance.now() - t0 });
+    self.postMessage({ type: 'result', hands, arms, ms: performance.now() - t0 });
   }
 };
