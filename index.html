@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Traductor de señas en vivo</title>
   <meta name="description" content="Prototipo de traductor de señas en tiempo real con la cámara. Proyecto de tesis, Ingeniería de Sistemas, UniPutumayo.">
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
   <main class="wrap">
@@ -58,11 +58,17 @@
           </div>
           <div class="vctl" id="vctl" hidden>
             <button type="button" class="ghost" id="vidPlay" aria-label="Reproducir o pausar">Pausar</button>
+            <select id="vidSpeed" aria-label="Velocidad del video">
+              <option value="0.25">0.25×</option>
+              <option value="0.5" selected>0.5×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1">1×</option>
+            </select>
             <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición del video">
             <span id="vtime">0:00</span>
           </div>
-          <label class="armchk" id="armRow" hidden><input type="checkbox" id="armChk" checked> Mostrar brazos (hombro, codo y muñeca)</label>
-          <p class="sub" id="vidNote" hidden>Se analiza el video en este dispositivo. Se dibujan las manos y los brazos de la persona. Si la mano se ve muy pequeña, acérquela o use un video con mejor encuadre.</p>
+          <label class="armchk" id="armRow" hidden><input type="checkbox" id="armChk" checked> Mostrar brazos y cuerpo (hombros, codos, muñecas)</label>
+          <p class="sub" id="vidNote" hidden>Se analiza el video en este dispositivo. Se dibujan las manos, los brazos y el torso de la persona. El video empieza a media velocidad para que el sistema alcance a ver cada gesto. Si la mano se ve muy pequeña, acérquela o use un video con mejor encuadre.</p>
         </div>
         <label class="quality">Calidad del análisis
           <select id="quality">
@@ -116,6 +122,6 @@
     <p class="note">Los gestos de prueba no son señas oficiales de la Lengua de Señas Colombiana. Este prototipo reconoce formas fijas de una o dos manos; el sistema del proyecto reconocerá movimientos, con señas grabadas por la comunidad sorda. El video se analiza en el dispositivo y no se envía a ningún lado.</p>
   </main>
 
-  <script type="module" src="js/app.js?v=5"></script>
+  <script type="module" src="js/app.js?v=6"></script>
 </body>
 </html>

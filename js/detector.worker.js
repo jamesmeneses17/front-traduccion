@@ -1,6 +1,6 @@
 // Hilo aparte (Web Worker) que ejecuta el detector de manos de MediaPipe.
 // Así el análisis no bloquea la pantalla y el video no se traba.
-import { VISION_BUNDLE, WASM_BASE, LOCAL_MODEL, REMOTE_MODEL, POSE_MODEL } from './config.js?v=5';
+import { VISION_BUNDLE, WASM_BASE, LOCAL_MODEL, REMOTE_MODEL, POSE_MODEL } from './config.js?v=6';
 
 let landmarker = null;
 let visionFiles = null;
@@ -107,8 +107,8 @@ self.onmessage = async (event) => {
         poseTs = Math.max(ts, poseTs + 1);
         const pr = poseLandmarker.detectForVideo(msg.bitmap, poseTs);
         const lm = pr.landmarks && pr.landmarks[0];
-        // Puntos 11 a 16: hombro, codo y muñeca de cada lado -> [x, y, visibilidad]
-        if (lm) arms = [11, 12, 13, 14, 15, 16].map((i) => [lm[i].x, lm[i].y, lm[i].visibility ?? 1]);
+        // Hombros, codos, muñecas, nariz y caderas -> [x, y, visibilidad]
+        if (lm) arms = [11, 12, 13, 14, 15, 16, 0, 23, 24].map((i) => [lm[i].x, lm[i].y, lm[i].visibility ?? 1]);
       }
     } catch (e) {
       // un cuadro fallido no detiene el análisis

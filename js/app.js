@@ -1,11 +1,11 @@
 // Aplicación principal (frontend): cámara, envío de cuadros al detector, traducción en vivo
 // con una o dos manos, voz, enseñanza de señas y guía de gestos.
 // Los gestos y frases se guardan en el backend; si no responde, se usa una copia local.
-import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=5';
-import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=5';
-import { handIcon } from './icons.js?v=5';
-import { GESTOS_BASE } from './gestos-base.js?v=5';
-import { api } from './api.js?v=5';
+import { QUALITY, VIDEO_WIDTH, HOLD_MS, GAP_MS, STORE_KEY } from './config.js?v=6';
+import { classify, fingerInfo, averageSamples, patronesDe } from './classifier.js?v=6';
+import { handIcon } from './icons.js?v=6';
+import { GESTOS_BASE } from './gestos-base.js?v=6';
+import { api } from './api.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -68,7 +68,7 @@ const FAST_MS = 45;
 function spawn(kind) {
   return new Promise((resolve) => {
     let w;
-    try { w = new Worker(new URL('./detector.worker.js?v=5', import.meta.url), { type: 'module' }); }
+    try { w = new Worker(new URL('./detector.worker.js?v=6', import.meta.url), { type: 'module' }); }
     catch (e) { resolve(null); return; }
     const done = (value) => { clearTimeout(timer); resolve(value); };
     const timer = setTimeout(() => { w.terminate(); done(null); }, 60000);
@@ -245,6 +245,7 @@ function openVideo(file) {
   video.src = videoUrl;
   video.muted = true;
   video.loop = false;
+  applySpeed();
   mode = 'video';
   words = [];
   renderCaption();
@@ -284,6 +285,14 @@ $('videoFile').addEventListener('change', (ev) => {
 });
 $('backCam').addEventListener('click', () => startCamera());
 $('armChk').addEventListener('change', ensurePose);
+// Velocidad: por defecto media velocidad, porque la gente seña rápido
+function applySpeed() {
+  const r = Number($('vidSpeed').value) || 0.5;
+  video.defaultPlaybackRate = r;
+  video.playbackRate = r;
+}
+$('vidSpeed').addEventListener('change', applySpeed);
+video.addEventListener('loadedmetadata', () => { if (mode === 'video') applySpeed(); });
 $('vidPlay').addEventListener('click', () => {
   if (video.ended) video.currentTime = 0;
   if (video.paused) video.play(); else video.pause();
@@ -409,10 +418,11 @@ function onResult(m) {
 }
 
 // Brazos de la persona del video: hombros, codos y muñecas (puntos 11 a 16 de la pose)
-const ARM_LINKS = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5]]; // hombros, brazo izquierdo, brazo derecho
+// Orden de los puntos: 0-1 hombros, 2-3 codos, 4-5 muñecas, 6 nariz, 7-8 caderas
+const ARM_LINKS = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 7], [1, 8], [7, 8]];
 function drawArms(arms, w, h) {
   const u = Math.max(w, h) / 320;
-  const ok = (a) => a[2] >= 0.4;
+  const ok = (a) => a[2] >= 0.25;
   octx.lineCap = 'round';
   octx.strokeStyle = 'rgba(255, 255, 255, .9)';
   octx.lineWidth = 5.5 * u;
@@ -433,10 +443,11 @@ function drawArms(arms, w, h) {
   }
   octx.stroke();
   octx.fillStyle = '#F2A93B';
-  for (const a of arms) {
+  for (let i = 0; i < arms.length; i++) {
+    const a = arms[i];
     if (!ok(a)) continue;
     octx.beginPath();
-    octx.arc(a[0] * w, a[1] * h, 4 * u, 0, Math.PI * 2);
+    octx.arc(a[0] * w, a[1] * h, (i === 6 ? 8 : 4) * u, 0, Math.PI * 2); // la nariz marca la cabeza
     octx.fill();
   }
 }
